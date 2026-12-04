@@ -1,0 +1,14 @@
+/build/
+/dist/
+__pycache__/
+.venv/
+*.elf
+*.nro
+*.nso
+*.arc
+*.pak
+*.motlist*
+*.mot.495
+*.keys
+.env
+medicine_pose_data.h
