@@ -15,6 +15,25 @@ from nro import convert
 from build_medicine_pose import write_medicine_pose
 
 
+from body_tracks import convert as motion
+from pak import read_zstd_entry
+from rise_motion import MotionList
+
+def write_sword_arm(output, romfs):
+    # Only the four sword-side rotations from the normal SnS carry loop.
+    bank = MotionList(read_zstd_entry(romfs / "re_chunk_000.pak.patch_001.pak", 46857))
+    clip = motion(bank, 4, fps=60)
+    arm = clip["tracks"][7:11]
+    if (not clip["name"].startswith("plw_ShortSword_100_004") or
+            [(t["bone"], t["usage"]) for t in arm] != [(i, 0) for i in range(5, 9)]):
+        raise ValueError("Unexpected SnS carry layout")
+    with output.open("w", encoding="ascii") as f:
+        f.write("static const Vec sword_arm[][4] = {\n")
+        for row in zip(*(t["values"] for t in arm), strict=True):
+            f.write("{" + ",".join("{{" + ",".join(f"{x:.9e}f" for x in q) + "}}" for q in row) + "},\n")
+        f.write("};\n")
+
+
 def build(output, sunbreak_romfs):
     compiler = os.environ.get("ARM_CC") or shutil.which("arm-none-eabi-gcc")
     if not compiler:
@@ -22,6 +41,7 @@ def build(output, sunbreak_romfs):
 
     output.mkdir(parents=True, exist_ok=True)
     write_medicine_pose(output / "medicine_pose_data.h", sunbreak_romfs)
+    write_sword_arm(output / "sword_arm.h", sunbreak_romfs)
     elf = output / "rise_mobile_medicine.elf"
     subprocess.run([
         str(compiler), "-std=c11", "-mcpu=cortex-a57", "-marm", "-mfpu=neon", "-mfloat-abi=softfp",

@@ -36,7 +36,10 @@ enum {
 };
 
 static Word base, local_hunter;
-static bool attempted, embedded_longsword_medicine;
+#ifndef BASE_MOVEMENT_ITEMS
+static bool attempted;
+#endif
+static bool embedded_longsword_medicine;
 static Word call(Word offset, Word a, Word b, Word c, Word d)
 {
     return ((Call)(uintptr_t)(base + offset))(a, b, c, d);
@@ -143,6 +146,9 @@ static Word original_action(Word actor, Word group, Word action, Word flags)
 
 static void request_action(Word actor, unsigned group, unsigned action)
 {
+    /* A Sword and Shield exits the item carrier with DRAWN still set.
+       GU owns its guard and walk. Never force a sheathed run on top. */
+    if (group == 2 && (FIELD(uint8_t, actor, 0x2749) & 1)) return;
     original_action(actor, group, action, 0);
 }
 
@@ -157,15 +163,25 @@ static bool sheathed_axe_pressed(Word pressed) { (void)pressed; return false; }
 static bool begin_ground_draw(Word actor, enum RollDraw draw, uint16_t heading)
 {
     (void)draw;
+    if (FIELD(uint8_t, actor, 0x2749) & 1) return false;
     face_heading(actor, heading);
     request_action(actor, 1, 1);
     return is_action(actor, 1, 1);
 }
 
-static bool field_sprint_held(void)
+static bool sprint_input(void)
 {
     Word pad = FIELD(Word, base, PAD_SINGLETON);
     return pad && (FIELD(Word, pad, HUNTER_JOY) & dash_button());
+}
+
+static bool guard_chord, guard_stride;
+static bool field_sprint_held(void)
+{
+    /* The item callback consumes release and switches both the pace
+       and the pose. Do not start a second deceleration in collision. */
+    if (guard_chord) return guard_stride;
+    return sprint_input();
 }
 
 static unsigned field_start_family(unsigned source) { (void)source; return 4; }
@@ -181,6 +197,7 @@ static void __attribute__((pcs("aapcs-vfp"))) item_run_stamina(Word actor, float
 
 static void settle_drink_run(Word actor)
 {
+    if (guard_chord) return;
     active_drink_runner = actor;
     call(0x2a6294, actor, 0, 0, 0);
     active_drink_runner = 0;
@@ -204,6 +221,12 @@ static Word evaluate_field_pose(Call native, Word actor, Word b, Word c, Word d)
     return native(actor, b, c, d);
 }
 
+static void finish_item_step(Word actor);
+#define MOBILE_ITEM_DRIVER
+#ifndef BASE_MOVEMENT_ITEMS
+#define MOBILE_ITEM_RENDERER
+static void adjust_item_pose(Word actor, struct FieldSlopeRow *rows);
+#endif
 #include "medicine.inc"
 static Call native_item_damage;
 
@@ -213,9 +236,25 @@ static Word item_damage(Word actor, Word amount, Word c, Word d)
     return native_item_damage(actor, amount, c, d);
 }
 
+static void install_mobile_medicine(void)
+{
+    if (morph_weapon_entry(0xafe6d4, 0xe92d47f0, 0xed2d8b02))
+        sample_field_track = (FieldTrackSample)(uintptr_t)(base + 0xafe6d4);
+    if (morph_weapon_entry(0x2a5ce4, 0xe92d4830, 0xed2d8b06))
+        forge_hook_create((void *)(uintptr_t)(base + 0x2a5ce4), (void *)item_run_stamina,
+            (void **)&native_run_stamina);
+    install_medicine();
+    if (morph_weapon_entry(0x2f0c9c, 0xe92d47f0, 0xe1a07002))
+        forge_hook_create((void *)(uintptr_t)(base + 0x2f0c9c), (void *)item_damage,
+            (void **)&native_item_damage);
+}
+
+#include "item_driver.inc"
+#ifdef MOBILE_ITEM_RENDERER
+#include "item_pose.inc"
 EXPORT void forge_onLoad(PluginInitParam *params)
 {
-    *params = (PluginInitParam){2, 0, 0, "Rise Mobile Medicine"};
+    *params = (PluginInitParam){2, 0, 0, "Rise Mobile Medicine 2.1.0"};
 }
 
 EXPORT void forge_onInit(void)
@@ -234,15 +273,9 @@ EXPORT void forge_onUpdate(float dt)
     if (!base) return;
     if (!attempted) {
         attempted = true;
-        if (morph_weapon_entry(0xafe6d4, 0xe92d47f0, 0xed2d8b02))
-            sample_field_track = (FieldTrackSample)(uintptr_t)(base + 0xafe6d4);
-        if (morph_weapon_entry(0x2a5ce4, 0xe92d4830, 0xed2d8b06))
-            forge_hook_create((void *)(uintptr_t)(base + 0x2a5ce4), (void *)item_run_stamina,
-                (void **)&native_run_stamina);
-        install_medicine();
-        if (morph_weapon_entry(0x2f0c9c, 0xe92d47f0, 0xe1a07002))
-            forge_hook_create((void *)(uintptr_t)(base + 0x2f0c9c), (void *)item_damage,
-                (void **)&native_item_damage);
+        install_mobile_medicine();
+        if (!drink_pose_ready || !native_run_stamina || !native_item_damage)
+            medicine_ready = drink_pose_ready = false;
         forge_log(1, "[rise-medicine] medicine=%u pose=%u movement=%u",
             medicine_ready, drink_pose_ready, native_before_ground_collision != 0);
     }
@@ -251,5 +284,18 @@ EXPORT void forge_onUpdate(float dt)
     local_hunter = manager && area && call(0x3f8634, area, 0, 0, 0) == 1 ?
         call(LOCAL_ACTOR, manager, 0, 0, 0) : 0;
     Word actor = combat_active(local_hunter) ? local_hunter : 0;
-    update_medicine(actor);
+    /* GU supplies the visible gait phase through sample_drink_entry. */
+    float closing = 0.f;
+    if (actor && is_action(actor, 1, 0)) {
+        float dt = FIELD(float, actor, 0x1c);
+        if (dt > 0.f && dt <= 2.f) {
+            uint16_t yaw = FIELD(uint16_t, actor, HEADING);
+            float dx = FIELD(float, actor, 0x40) - FIELD(float, actor, 0x1000);
+            float dz = FIELD(float, actor, 0x48) - FIELD(float, actor, 0x1008);
+            float rate = (dx * hopper_sine(yaw) + dz * hopper_sine(yaw + 16384u)) / dt;
+            if (rate > .2f && rate < 10.f) closing = rate > 4.49f ? 4.49f : rate;
+        }
+    }
+    item_update(actor, 0.f, 0.f, closing);
 }
+#endif
