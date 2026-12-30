@@ -1,3 +1,13 @@
+## [当前源码 / Current source · v2.2-Relink](relink/BUILD.md)
+
+`rise-mobile-medicine` · [源码 / Code](relink/01_plugins/rise_mobile_medicine/mobile_medicine.c) · [构建说明 / Build guide](relink/BUILD.md)
+
+本次更新仅同步 Relink 正式版源码和构建资料。安装包与 Release 保持原样，下方既有下载对应各自标注的版本。构建所需的游戏资源、工具链和私有输入请在本地准备。
+
+This update adds the current Relink source and build notes only. Existing packages and releases retain their listed versions. Supply the required game assets, toolchain and private inputs locally.
+
+---
+
 # 崛起移动用药 · Rise Mobile Medicine
 
 **v2.1.0-Recomp** · MHGU 1.4.0 · Windows Recomp 0.22.2 · Forge 2.0.0

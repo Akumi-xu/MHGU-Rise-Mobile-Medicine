@@ -1,0 +1,4 @@
+{
+    global: cb_relink_v1; init; fini; forge_onLoad; forge_onInit; forge_onUpdate; forge_onImGuiRender; forge_onImGuiFreeRender;
+    local: *;
+};
