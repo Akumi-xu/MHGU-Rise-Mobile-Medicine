@@ -1,0 +1,17 @@
+曙光移动用药 v2.2-Relink
+
+功能
+在原生道具栏选择药品并按道具键。推摇杆移动，按住冲刺加速，松开减速。片手剑持刀时按防御＋道具键。回复药和回复药 G 分段回血。进入回避窗口后可翻滚中断，首口前不扣药，首口后保留已回复的体力。无需配置。
+
+安装
+适用 MHGU 1.4.0、支持原生 ABI 17 和按平台选库的 Relink。Windows x64 和 Android ARM64 共用此包。可独立使用，也可与凌光盾斧 v3.8、曙光太刀 v3.3 同装。请停用旧版、内置同类功能的猎人动作和道具轮盘组合包。
+退出游戏并备份。将 runtime_mods 合并到当前 Relink 数据根目录，保留两端库与 mod.ini。在运行时模组列表启用 rise-mobile-medicine 并重启。手动管理时在 runtime_mods/enabled.txt 中单列一次，保留其他条目。卸载时停用并移走 runtime_mods/rise-mobile-medicine。Windows 隔离单人测试，Android 仅编译，联机未测。
+
+Sunbreak Mobile Medicine v2.2-Relink
+
+Features
+Select medicine on the native item bar and press Use Item. Move with the stick, hold Sprint to speed up and release to slow down. With Sword and Shield drawn, press Guard + Use Item. Potions and Mega Potions heal in stages. Evade once the cancel window opens. Evading before the first sip saves the potion. After the first sip you keep the health already restored. No configuration is required.
+
+Installation
+Requires MHGU 1.4.0 and Relink with native ABI 17 and platform library selection. One package covers Windows x64 and Android ARM64. Use it alone or with Radiant Ascension Charge Blade v3.8 and Sunbreak Long Sword v3.3. Disable older versions and movement or radial menu bundles that already provide mobile medicine.
+Quit and back up your files. Merge runtime_mods into the current Relink data root. Keep both libraries and mod.ini. Enable rise-mobile-medicine in Runtime Mods and restart. For manual lists, add rise-mobile-medicine once to runtime_mods/enabled.txt and keep other entries. To uninstall, disable it and move runtime_mods/rise-mobile-medicine out of the active directory. Tested in isolated single-player sessions on Windows. Android was compiled only. Multiplayer is untested.
